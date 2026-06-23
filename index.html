@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="神外R1">
+<meta name="theme-color" content="#0284c7">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="styles.css">
+<title>神外 R1 助手</title>
+</head>
+<body>
+
+<div class="top" id="topbar">神外 R1 助手 <span class="dot" id="aiDot"></span>
+  <button class="gear" onclick="openSettings()">⚙️</button>
+</div>
+
+<!-- 值班 -->
+<div class="view active" id="v-oncall"><div class="chat" id="chat-oncall">
+  <div class="msg sys">值班模式｜每題輸出：鑑別 → 關鍵數據 → 紅旗 → 立即處置 → 何時 call 主治。問我急症處置。</div>
+</div><div class="chat-pad"></div></div>
+
+<!-- 讀書 -->
+<div class="view" id="v-study"><div class="chat" id="chat-study">
+  <div class="msg sys">讀書模式｜主治口試式問答。給我一個主題，我會反問你。</div>
+</div><div class="chat-pad"></div></div>
+
+<!-- 查房 -->
+<div class="view" id="v-rounds"><div class="chat" id="chat-rounds">
+  <div class="msg sys">查房模式｜貼病人資料或口述，我幫你整理 problem list、待辦 order、轉 SOAP。</div>
+</div><div class="chat-pad"></div></div>
+
+<!-- 手冊 -->
+<div class="view" id="v-handbook">
+  <div id="hb-empty" class="hb-empty">
+    <div class="big">📖</div>
+    <h3 style="font-size:16px;margin-bottom:8px">匯入你的神經外科手冊</h3>
+    <p style="color:var(--muted);font-size:13px;max-width:380px;margin:0 auto 14px">
+      從手機選擇你自己的 <b>NSHandbook.pdf</b>。檔案只存在這支手機本機，不會上傳、不會公開。
+    </p>
+    <input id="hb-file" type="file" accept="application/pdf" style="display:none" onchange="hbImport(this)">
+    <button class="btn" style="max-width:280px;margin:0 auto" onclick="document.getElementById('hb-file').click()">選擇 PDF 匯入</button>
+    <div class="hint" id="hb-status"></div>
+    <div class="banner" style="max-width:380px;margin:18px auto 0;text-align:left">⚠ 教科書受著作權保護，僅供你個人裝置參考使用，請勿散布。</div>
+  </div>
+  <div id="hb-reader" style="display:none">
+    <div class="hb-bar">
+      <button onclick="hbPrev()">‹</button>
+      <input id="hb-pageInput" type="number" inputmode="numeric" value="1" onchange="hbJump()">
+      <span class="pg" id="hb-total">/ 0</span>
+      <button onclick="hbNext()">›</button>
+      <span style="flex:1"></span>
+      <button onclick="hbForget()" style="color:var(--muted);font-size:12px">移除</button>
+    </div>
+    <div class="hb-canvas-wrap" id="hb-canvas-wrap"><canvas id="hb-canvas"></canvas></div>
+  </div>
+</div>
+
+<!-- 工具 -->
+<div class="view" id="v-tools"><div class="wrap">
+  <h2 class="sec">評分計算器（離線・即時）</h2>
+
+  <details class="card" open>
+    <summary><span>GCS 昏迷指數</span><span class="chev">▶</span></summary>
+    <div class="body">
+      <label>睜眼 Eye (E)</label>
+      <select id="gcs-e" onchange="calcGCS()"><option value="4">4 — 自發睜眼</option><option value="3">3 — 呼喚睜眼</option><option value="2">2 — 疼痛睜眼</option><option value="1">1 — 無睜眼</option></select>
+      <label>語言 Verbal (V)</label>
+      <select id="gcs-v" onchange="calcGCS()"><option value="5">5 — 對答正常</option><option value="4">4 — 答非所問</option><option value="3">3 — 不適當字詞</option><option value="2">2 — 無意義聲音</option><option value="1">1 — 無發聲</option></select>
+      <label>動作 Motor (M)</label>
+      <select id="gcs-m" onchange="calcGCS()"><option value="6">6 — 遵從指令</option><option value="5">5 — 疼痛定位</option><option value="4">4 — 疼痛回縮</option><option value="3">3 — 異常屈曲（去皮質）</option><option value="2">2 — 異常伸直（去大腦）</option><option value="1">1 — 無反應</option></select>
+      <div class="result" id="gcs-out"><div class="score">15<small> / 15</small></div><div class="note">E4 V5 M6・輕度</div></div>
+    </div>
+  </details>
+
+  <details class="card">
+    <summary><span>ICH Score（自發性腦出血）</span><span class="chev">▶</span></summary>
+    <div class="body">
+      <label>GCS 總分</label>
+      <select id="ich-gcs"><option value="0">13–15（0 分）</option><option value="1">5–12（1 分）</option><option value="2">3–4（2 分）</option></select>
+      <label>出血量 ≥ 30 cm³</label>
+      <select id="ich-vol"><option value="0">否（&lt;30，0 分）</option><option value="1">是（≥30，1 分）</option></select>
+      <label>腦室內出血（IVH）</label>
+      <select id="ich-ivh"><option value="0">無（0 分）</option><option value="1">有（1 分）</option></select>
+      <label>幕下來源（小腦／腦幹）</label>
+      <select id="ich-inf"><option value="0">否（0 分）</option><option value="1">是（1 分）</option></select>
+      <label>年齡 ≥ 80 歲</label>
+      <select id="ich-age"><option value="0">否（0 分）</option><option value="1">是（1 分）</option></select>
+      <button class="btn" onclick="calcICH()">計算 ICH Score</button>
+      <div class="result" id="ich-out" style="display:none"></div>
+      <div class="hint">30 天死亡率依 Hemphill 2001 原始世代。臨床決策仍須結合影像與主治判斷。</div>
+    </div>
+  </details>
+
+  <details class="card"><summary><span>Hunt-Hess（SAH 臨床分級）</span><span class="chev">▶</span></summary>
+    <div class="body"><div class="seg" id="hh-seg"></div><div class="desc" id="hh-desc">點選分級看臨床描述與意義。</div></div></details>
+
+  <details class="card"><summary><span>Fisher Grade（SAH 電腦斷層）</span><span class="chev">▶</span></summary>
+    <div class="body"><div class="seg" id="fi-seg"></div><div class="desc" id="fi-desc">點選 Grade 看血塊型態與血管痙攣風險。</div></div></details>
+
+  <details class="card"><summary><span>mRS（改良 Rankin 量表）</span><span class="chev">▶</span></summary>
+    <div class="body"><div class="seg" id="mrs-seg"></div><div class="desc" id="mrs-desc">點選 0–6 看失能程度定義。</div></div></details>
+
+  <h2 class="sec" style="margin-top:18px">紅旗急症藥物速查</h2>
+  <div class="banner">⚠ 以下為常見參考劑量，劑量以本院 protocol 與主治確認為準。為起始清單，可再擴充。</div>
+  <div class="card"><div class="body" id="drugs" style="padding-top:14px"></div></div>
+
+  <h2 class="sec" style="margin-top:18px">SOAP Note 模板</h2>
+  <div class="card"><div class="body" style="padding-top:14px">
+    <label>S（主觀）</label><textarea id="s-s" rows="2" placeholder="主訴、症狀變化"></textarea>
+    <label>O（客觀）</label><textarea id="s-o" rows="3" placeholder="V/S、神經學、GCS、Pupil、MP、影像、Lab、drain"></textarea>
+    <label>A（評估）</label><textarea id="s-a" rows="2" placeholder="problem list、術後第幾天、主要問題"></textarea>
+    <label>P（計畫）</label><textarea id="s-p" rows="3" placeholder="待辦 order、追蹤、會診、藥物調整"></textarea>
+    <button class="btn" onclick="copySOAP()">產生純文字並複製</button>
+    <div class="hint" id="soap-msg">所有 order 須經主治確認，本工具僅輔助整理。</div>
+  </div></div>
+  <div class="chat-pad"></div>
+</div></div>
+
+<!-- composer -->
+<div class="composer" id="composer">
+  <textarea id="input" rows="1" placeholder="輸入問題…" oninput="autogrow(this)"></textarea>
+  <button class="send" id="sendBtn" onclick="send()">↑</button>
+</div>
+
+<!-- bottom nav -->
+<div class="nav">
+  <button class="on" data-v="oncall" onclick="go('oncall')"><span class="ico">🚨</span>值班</button>
+  <button data-v="study" onclick="go('study')"><span class="ico">📚</span>讀書</button>
+  <button data-v="rounds" onclick="go('rounds')"><span class="ico">🏥</span>查房</button>
+  <button data-v="handbook" onclick="go('handbook')"><span class="ico">📖</span>手冊</button>
+  <button data-v="tools" onclick="go('tools')"><span class="ico">🧮</span>工具</button>
+</div>
+
+<!-- 設定 -->
+<div class="modal" id="settings"><div class="box">
+  <h3>設定 Gemini 金鑰</h3>
+  <p>三個 AI 模式需要 Google Gemini API key（在 Google AI Studio 免費取得）。金鑰只存在你這支手機，不會上傳。工具與手冊不需金鑰即可離線使用。</p>
+  <label>API Key</label>
+  <input type="password" id="keyInput" placeholder="貼上你的 Gemini API key" autocomplete="off">
+  <label style="margin-top:10px">模型</label>
+  <select id="modelInput">
+    <option value="gemini-2.5-flash">gemini-2.5-flash（快、省）</option>
+    <option value="gemini-2.5-pro">gemini-2.5-pro（強、較貴）</option>
+  </select>
+  <button class="btn" onclick="saveSettings()">儲存</button>
+  <button class="btn ghost" onclick="closeSettings()">關閉</button>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="data.js"></script>
+<script src="calculators.js"></script>
+<script src="chat.js"></script>
+<script src="handbook.js"></script>
+<script>
+  initTools();
+  initChat();
+  initHandbook();
+  if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
+</script>
+</body>
+</html>
